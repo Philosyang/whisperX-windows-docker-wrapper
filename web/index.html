@@ -1,0 +1,406 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>WhisperX</title>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    :root {
+      --bg: #0f111a;
+      --surface: #1a1d2e;
+      --border: #2a2d3e;
+      --text: #e2e4f0;
+      --text-dim: #8b8fa3;
+      --accent: #6c63ff;
+      --accent-hover: #817aff;
+      --success: #4caf93;
+      --error: #e94560;
+      --radius: 12px;
+    }
+
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      padding: 2rem 1rem;
+    }
+
+    h1 {
+      font-size: 1.8rem;
+      font-weight: 600;
+      margin-bottom: 0.25rem;
+    }
+
+    .subtitle {
+      color: var(--text-dim);
+      font-size: 0.9rem;
+      margin-bottom: 2rem;
+    }
+
+    .container { width: 100%; max-width: 640px; }
+
+    /* Drop zone */
+    .dropzone {
+      border: 2px dashed var(--border);
+      border-radius: var(--radius);
+      padding: 3rem 2rem;
+      text-align: center;
+      cursor: pointer;
+      transition: border-color 0.2s, background 0.2s;
+      background: var(--surface);
+    }
+    .dropzone:hover, .dropzone.drag-over {
+      border-color: var(--accent);
+      background: rgba(108, 99, 255, 0.05);
+    }
+    .dropzone-icon { font-size: 2.5rem; margin-bottom: 0.75rem; }
+    .dropzone-label { color: var(--text-dim); font-size: 0.95rem; }
+    .dropzone-label span { color: var(--accent); text-decoration: underline; }
+    .dropzone input[type="file"] { display: none; }
+
+    /* Progress bar */
+    .upload-progress {
+      margin-top: 1rem;
+      display: none;
+    }
+    .upload-progress.active { display: block; }
+    .progress-bar {
+      height: 6px;
+      background: var(--border);
+      border-radius: 3px;
+      overflow: hidden;
+    }
+    .progress-fill {
+      height: 100%;
+      width: 0%;
+      background: var(--accent);
+      transition: width 0.3s;
+      border-radius: 3px;
+    }
+    .progress-text {
+      font-size: 0.8rem;
+      color: var(--text-dim);
+      margin-top: 0.4rem;
+    }
+
+    /* Jobs list */
+    .jobs { margin-top: 2rem; }
+    .jobs h2 {
+      font-size: 1rem;
+      font-weight: 500;
+      color: var(--text-dim);
+      margin-bottom: 0.75rem;
+    }
+
+    .job-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 1rem 1.25rem;
+      margin-bottom: 0.75rem;
+    }
+    .job-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 0.5rem;
+    }
+    .job-filename {
+      font-weight: 500;
+      font-size: 0.95rem;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+      max-width: 70%;
+    }
+
+    .badge {
+      font-size: 0.75rem;
+      padding: 0.2rem 0.6rem;
+      border-radius: 999px;
+      font-weight: 500;
+      text-transform: uppercase;
+      letter-spacing: 0.03em;
+    }
+    .badge-queued { background: rgba(108,99,255,0.15); color: var(--accent); }
+    .badge-processing { background: rgba(255,183,77,0.15); color: #ffb74d; }
+    .badge-done { background: rgba(76,175,147,0.15); color: var(--success); }
+    .badge-error { background: rgba(233,69,96,0.15); color: var(--error); }
+
+    .job-files {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.5rem;
+      margin-top: 0.5rem;
+    }
+    .job-files a {
+      font-size: 0.8rem;
+      color: var(--accent);
+      text-decoration: none;
+      padding: 0.25rem 0.6rem;
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      transition: border-color 0.2s, background 0.2s;
+    }
+    .job-files a:hover {
+      border-color: var(--accent);
+      background: rgba(108, 99, 255, 0.08);
+    }
+
+    .job-error {
+      font-size: 0.8rem;
+      color: var(--error);
+      margin-top: 0.5rem;
+      white-space: pre-wrap;
+      max-height: 120px;
+      overflow-y: auto;
+    }
+
+    /* Settings bar */
+    .settings {
+      display: flex;
+      gap: 1rem;
+      margin-top: 1rem;
+    }
+    .setting {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      gap: 0.3rem;
+    }
+    .setting label {
+      font-size: 0.8rem;
+      color: var(--text-dim);
+    }
+    .setting select {
+      background: var(--surface);
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 0.5rem 0.75rem;
+      font-size: 0.9rem;
+      cursor: pointer;
+      appearance: none;
+      background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 12 12'%3E%3Cpath fill='%238b8fa3' d='M2 4l4 4 4-4'/%3E%3C/svg%3E");
+      background-repeat: no-repeat;
+      background-position: right 0.75rem center;
+    }
+    .setting select:focus {
+      outline: none;
+      border-color: var(--accent);
+    }
+
+    .empty {
+      text-align: center;
+      color: var(--text-dim);
+      font-size: 0.9rem;
+      padding: 1.5rem;
+    }
+  </style>
+</head>
+<body>
+  <h1>WhisperX</h1>
+  <p class="subtitle">Drop a media file to transcribe</p>
+
+  <div class="container">
+    <div class="dropzone" id="dropzone">
+      <div class="dropzone-icon">&#127908;</div>
+      <div class="dropzone-label">
+        Drag &amp; drop a file here or <span>browse</span>
+      </div>
+      <input type="file" id="fileInput"
+             accept="video/*,audio/*,.mkv,.mp4,.webm,.wav,.mp3,.flac,.ogg,.m4a">
+    </div>
+
+    <div class="settings">
+      <div class="setting">
+        <label for="modelSelect">Model</label>
+        <select id="modelSelect">
+          <option value="large-v3">large-v3</option>
+          <option value="large-v2">large-v2</option>
+          <option value="medium">medium</option>
+          <option value="small">small</option>
+          <option value="base">base</option>
+          <option value="tiny">tiny</option>
+        </select>
+      </div>
+      <div class="setting">
+        <label for="langSelect">Language</label>
+        <select id="langSelect">
+          <option value="">Auto-detect</option>
+          <option value="zh">Chinese</option>
+          <option value="en">English</option>
+          <option value="ja">Japanese</option>
+          <option value="ko">Korean</option>
+          <option value="es">Spanish</option>
+          <option value="fr">French</option>
+          <option value="de">German</option>
+          <option value="pt">Portuguese</option>
+          <option value="ru">Russian</option>
+          <option value="ar">Arabic</option>
+          <option value="hi">Hindi</option>
+        </select>
+      </div>
+    </div>
+
+    <div class="upload-progress" id="uploadProgress">
+      <div class="progress-bar"><div class="progress-fill" id="progressFill"></div></div>
+      <div class="progress-text" id="progressText">Uploading...</div>
+    </div>
+
+    <div class="jobs" id="jobsSection">
+      <h2>Transcriptions</h2>
+      <div id="jobsList"><div class="empty">No transcriptions yet</div></div>
+    </div>
+  </div>
+
+  <script>
+    const dropzone = document.getElementById('dropzone');
+    const fileInput = document.getElementById('fileInput');
+    const modelSelect = document.getElementById('modelSelect');
+    const langSelect = document.getElementById('langSelect');
+    const uploadProgress = document.getElementById('uploadProgress');
+    const progressFill = document.getElementById('progressFill');
+    const progressText = document.getElementById('progressText');
+    const jobsList = document.getElementById('jobsList');
+
+    const activeJobs = new Map();
+
+    fetch('/defaults').then(r => r.json()).then(d => {
+      if (d.model) modelSelect.value = d.model;
+      if (d.language) langSelect.value = d.language;
+    }).catch(() => {});
+
+    dropzone.addEventListener('click', () => fileInput.click());
+    dropzone.addEventListener('dragover', (e) => {
+      e.preventDefault();
+      dropzone.classList.add('drag-over');
+    });
+    dropzone.addEventListener('dragleave', () => {
+      dropzone.classList.remove('drag-over');
+    });
+    dropzone.addEventListener('drop', (e) => {
+      e.preventDefault();
+      dropzone.classList.remove('drag-over');
+      if (e.dataTransfer.files.length) uploadFile(e.dataTransfer.files[0]);
+    });
+    fileInput.addEventListener('change', () => {
+      if (fileInput.files.length) uploadFile(fileInput.files[0]);
+      fileInput.value = '';
+    });
+
+    function uploadFile(file) {
+      const formData = new FormData();
+      formData.append('file', file);
+      formData.append('model', modelSelect.value);
+      formData.append('language', langSelect.value);
+
+      const xhr = new XMLHttpRequest();
+      xhr.open('POST', '/upload');
+
+      uploadProgress.classList.add('active');
+      progressFill.style.width = '0%';
+      progressText.textContent = 'Uploading...';
+
+      xhr.upload.addEventListener('progress', (e) => {
+        if (!e.lengthComputable) return;
+        const pct = Math.round((e.loaded / e.total) * 100);
+        progressFill.style.width = pct + '%';
+        progressText.textContent = pct < 100
+          ? `Uploading... ${pct}%`
+          : 'Processing...';
+      });
+
+      xhr.addEventListener('load', () => {
+        uploadProgress.classList.remove('active');
+        if (xhr.status === 200) {
+          const data = JSON.parse(xhr.responseText);
+          trackJob(data.job_id, file.name);
+        } else {
+          alert('Upload failed: ' + xhr.statusText);
+        }
+      });
+
+      xhr.addEventListener('error', () => {
+        uploadProgress.classList.remove('active');
+        alert('Upload failed — network error');
+      });
+
+      xhr.send(formData);
+    }
+
+    function trackJob(jobId, filename) {
+      activeJobs.set(jobId, { filename, status: 'queued' });
+      renderJobs();
+      pollJob(jobId);
+    }
+
+    async function pollJob(jobId) {
+      while (true) {
+        await sleep(2000);
+        try {
+          const res = await fetch(`/jobs/${jobId}`);
+          if (!res.ok) break;
+          const data = await res.json();
+          activeJobs.set(jobId, data);
+          renderJobs();
+          if (data.status === 'done' || data.status === 'error') break;
+        } catch {
+          break;
+        }
+      }
+    }
+
+    function renderJobs() {
+      if (activeJobs.size === 0) {
+        jobsList.innerHTML = '<div class="empty">No transcriptions yet</div>';
+        return;
+      }
+
+      jobsList.innerHTML = '';
+      for (const [id, job] of [...activeJobs].reverse()) {
+        const card = document.createElement('div');
+        card.className = 'job-card';
+
+        const badgeClass = 'badge badge-' + job.status;
+        let html = `
+          <div class="job-header">
+            <div class="job-filename" title="${esc(job.filename)}">${esc(job.filename)}</div>
+            <span class="${badgeClass}">${job.status}</span>
+          </div>`;
+
+        if (job.status === 'done' && job.files) {
+          html += '<div class="job-files">';
+          for (const f of job.files) {
+            html += `<a href="/jobs/${id}/files/${encodeURIComponent(f)}" download>${esc(f)}</a>`;
+          }
+          html += '</div>';
+        }
+
+        if (job.error) {
+          html += `<div class="job-error">${esc(job.error)}</div>`;
+        }
+
+        card.innerHTML = html;
+        jobsList.appendChild(card);
+      }
+    }
+
+    function esc(s) {
+      const d = document.createElement('div');
+      d.textContent = s || '';
+      return d.innerHTML;
+    }
+
+    function sleep(ms) {
+      return new Promise(r => setTimeout(r, ms));
+    }
+  </script>
+</body>
+</html>

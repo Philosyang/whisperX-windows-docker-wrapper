@@ -1,0 +1,25 @@
+services:
+  whisperx:
+    build: .
+    restart: unless-stopped
+    ports:
+      - "8000:8000"
+    volumes:
+      - ./data:/data
+      - model-cache:/root/.cache/huggingface
+    environment:
+      - HF_TOKEN=${HF_TOKEN:-}
+      - WHISPERX_MODEL=${WHISPERX_MODEL:-large-v3}
+      - WHISPERX_LANGUAGE=${WHISPERX_LANGUAGE:-}
+      - WHISPERX_COMPUTE_TYPE=${WHISPERX_COMPUTE_TYPE:-float16}
+      - WHISPERX_BATCH_SIZE=${WHISPERX_BATCH_SIZE:-16}
+    deploy:
+      resources:
+        reservations:
+          devices:
+            - driver: nvidia
+              count: 1
+              capabilities: [gpu]
+
+volumes:
+  model-cache:
